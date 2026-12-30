@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BPM Meter: the tempo of any song, live</title>
+<meta name="description" content="BPM Meter listens to the music around you and shows its tempo in beats per minute. Free on iPhone, iPad and Android, with no ads and no account.">
+<meta name="theme-color" content="#070911">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BPM Meter: the tempo of any song, live">
+<meta property="og:description" content="Hold your phone up to any song and read its tempo in beats per minute. Free, with no ads and no account.">
+<meta property="og:url" content="https://astulnikov.github.io/bpmmeter/">
+<meta property="og:image" content="https://astulnikov.github.io/bpmmeter/social.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://astulnikov.github.io/bpmmeter/">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/audiowide-regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/rajdhani-medium.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* The app's own look (Cyberpunk Design Pack): one dark theme, by choice.
+   Layout: the words and the two store keys on the left, an example reading on the right;
+   one column on a phone, with the keys above the reading. */
+:root {
+  color-scheme: dark;
+  --void: #070911;
+  --panel: #0F1420;
+  --panel-raised: #151D2E;
+  --hairline: #2A3A55;
+  --cyan: #29F3FF;
+  --text: #E8F1FF;
+  --muted: #7C8DB0;
+  --cyan-stroke: rgb(41 243 255 / 0.55);
+  --cyan-glow: rgb(41 243 255 / 0.6);
+  --display: "Audiowide", "Eurostile", "Trebuchet MS", sans-serif;
+  --body: "Rajdhani", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif;
+  --beat: 0.46875s; /* one beat at 128 BPM */
+}
+
+@font-face {
+  font-family: "Audiowide";
+  src: url("fonts/audiowide-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("fonts/rajdhani-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src: url("fonts/rajdhani-semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--void);
+  background-image:
+    radial-gradient(60rem 30rem at 70% -8rem, rgb(41 243 255 / 0.16), transparent 70%),
+    linear-gradient(rgb(41 243 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(41 243 255 / 0.045) 1px, transparent 1px);
+  background-size: auto, 36px 36px, 36px 36px;
+  color: var(--text);
+  font-family: var(--body);
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(28px, 6vw, 72px) clamp(20px, 5vw, 40px) 40px;
+  display: grid;
+  gap: clamp(36px, 6vw, 72px);
+  align-items: center;
+}
+@media (min-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); }
+}
+
+.pitch { display: flex; flex-direction: column; gap: 28px; }
+
+.brand { display: flex; align-items: center; gap: 14px; margin: 0; }
+.brand img { width: 52px; height: 52px; border-radius: 12px; display: block; }
+.brand span { font-family: var(--display); font-size: 20px; letter-spacing: 0.06em; }
+
+.words { display: flex; flex-direction: column; gap: 16px; }
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(32px, 6.2vw, 54px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.lede { margin: 0; max-width: 34em; font-size: clamp(19px, 2.2vw, 22px); color: var(--text); }
+
+/* A bezel is the pack's chamfered frame: the top-right and bottom-left corners are cut.
+   The outer box is the stroke, the inner one the fill; the glow sits on a wrapper because
+   a clipped element cannot cast its own shadow. */
+.bezel {
+  --cut: 12px;
+  --stroke: var(--hairline);
+  display: block;
+  padding: 1px;
+  background: var(--stroke);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+.bezel > .fill {
+  --inner: calc(var(--cut) - 0.5px);
+  height: 100%;
+  background: var(--fill, var(--panel));
+  clip-path: polygon(0 0, calc(100% - var(--inner)) 0, 100% var(--inner), 100% 100%, var(--inner) 100%, 0 calc(100% - var(--inner)));
+}
+
+.stores { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.stores li { flex: 1 1 210px; }
+@media (min-width: 560px) { .stores li { max-width: 280px; } }
+.key {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+  filter: drop-shadow(0 0 7px rgb(41 243 255 / 0.28));
+  transition: filter 0.15s ease-out;
+}
+.key .bezel { --stroke: var(--cyan-stroke); --fill: var(--panel-raised); }
+.key .fill { display: flex; flex-direction: column; gap: 2px; padding: 13px 20px 14px; transition: background-color 0.15s ease-out; }
+.key small { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); line-height: 1.15; }
+.key strong { font-family: var(--display); font-weight: 400; font-size: 21px; letter-spacing: 0.02em; line-height: 1.2; white-space: nowrap; }
+.key:hover, .key:focus-visible { filter: drop-shadow(0 0 12px var(--cyan-glow)); }
+.key:hover .bezel, .key:focus-visible .bezel { --stroke: var(--cyan); --fill: #1A2740; }
+.key:focus-visible { outline: 2px solid var(--cyan); outline-offset: 5px; }
+.key:active .bezel { --fill: #20304E; }
+
+.terms { margin: 0; max-width: 34em; color: var(--muted); font-size: 17px; }
+
+/* The example reading: what the app's screen shows once it has locked on. */
+.reading { margin: 0; filter: drop-shadow(0 0 16px rgb(41 243 255 / 0.3)); }
+.reading > .bezel { --cut: 14px; --stroke: var(--cyan-stroke); }
+.reading .fill { padding: 22px 22px 24px; display: flex; flex-direction: column; gap: 18px;
+  background-image: radial-gradient(22rem 14rem at 50% 42%, rgb(41 243 255 / 0.13), transparent 70%); }
+.reading-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.reading-head .name { font-family: var(--display); font-size: 15px; letter-spacing: 0.08em; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--hairline);
+  background: var(--panel-raised); font-size: 13px; font-weight: 600; letter-spacing: 0.1em; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+
+.figure { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 10px; }
+.tempo {
+  font-family: var(--display);
+  font-size: clamp(76px, 22vw, 116px);
+  line-height: 1;
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgb(41 243 255 / 0.55), 0 0 44px rgb(41 243 255 / 0.3);
+  animation: throb var(--beat) ease-out infinite;
+}
+.tempo .tenth { font-size: 0.36em; opacity: 0.82; }
+.unit { font-size: 15px; font-weight: 600; letter-spacing: 0.4em; margin-right: -0.4em; color: var(--muted); }
+@keyframes throb {
+  0%   { text-shadow: 0 0 24px rgb(41 243 255 / 0.85), 0 0 60px rgb(41 243 255 / 0.5); }
+  100% { text-shadow: 0 0 14px rgb(41 243 255 / 0.4), 0 0 36px rgb(41 243 255 / 0.2); }
+}
+
+.trace { display: block; width: 100%; height: auto; }
+.trace .beat { stroke: var(--cyan); stroke-width: 2.5; opacity: 0.75; }
+.trace .off { stroke: var(--cyan); stroke-width: 2.5; opacity: 0.55; }
+.trace .floor { stroke: var(--hairline); stroke-width: 1; }
+
+.facts { margin: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 12px; padding: 12px 16px 13px; }
+.reading .facts-bezel { --stroke: var(--hairline); }
+.reading .facts-bezel > .fill { padding: 0; gap: 0; background-image: none; --fill: var(--panel-raised); }
+.facts div { display: flex; flex-direction: column; }
+.facts div:last-child { text-align: right; }
+.facts dt { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: var(--muted); }
+.facts dd { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.reading figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; text-align: center; }
+
+footer {
+  flex: none;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px clamp(20px, 5vw, 40px) 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 15px;
+}
+footer a { color: var(--text); text-decoration: underline; text-decoration-color: var(--hairline); text-underline-offset: 4px; }
+footer a:hover { text-decoration-color: var(--cyan); }
+footer a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tempo { animation: none; }
+  .key, .key .fill { transition: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="pitch">
+    <p class="brand"><img src="icon.png" width="52" height="52" alt=""><span>BPM METER</span></p>
+
+    <div class="words">
+      <h1>The tempo of any song, live</h1>
+      <p class="lede">Hold your phone up to a speaker, a band or a record. About four seconds later the tempo is on the screen, to a tenth of a beat per minute.</p>
+    </div>
+
+    <ul class="stores">
+      <li>
+        <a class="key" href="https://apps.apple.com/app/id6840339192">
+          <span class="bezel"><span class="fill"><small>Download on the</small><strong>App Store</strong></span></span>
+        </a>
+      </li>
+      <li>
+        <a class="key" href="https://play.google.com/store/apps/details?id=com.stulnikau.bpmmeter">
+          <span class="bezel"><span class="fill"><small>Get it on</small><strong>Google Play</strong></span></span>
+        </a>
+      </li>
+    </ul>
+
+    <p class="terms">Free, with no ads and no account. The sound is analysed on your phone and never recorded or sent anywhere.</p>
+  </section>
+
+  <figure class="reading">
+    <div class="bezel"><div class="fill" role="img" aria-label="Example reading in the app: 128.0 beats per minute, locked. Tempo marking Allegro, one beat lasts 469 milliseconds, confidence 92 percent.">
+      <div class="reading-head" aria-hidden="true">
+        <span class="name">BPM METER</span>
+        <span class="chip"><i></i>LOCKED</span>
+      </div>
+      <div class="figure" aria-hidden="true">
+        <span class="tempo">128<span class="tenth">.0</span></span>
+        <span class="unit">BPM</span>
+      </div>
+      <svg class="trace" viewBox="0 0 360 64" aria-hidden="true">
+        <line class="floor" x1="0" y1="62" x2="360" y2="62"/>
+        <g class="beat" stroke-linecap="round">
+          <line x1="22" y1="62" x2="22" y2="10"/>
+          <line x1="67" y1="62" x2="67" y2="28"/>
+          <line x1="112" y1="62" x2="112" y2="16"/>
+          <line x1="157" y1="62" x2="157" y2="28"/>
+          <line x1="202" y1="62" x2="202" y2="6"/>
+          <line x1="247" y1="62" x2="247" y2="24"/>
+          <line x1="292" y1="62" x2="292" y2="16"/>
+          <line x1="337" y1="62" x2="337" y2="28"/>
+        </g>
+        <g class="off" stroke-linecap="round">
+          <line x1="44.5" y1="62" x2="44.5" y2="59"/>
+          <line x1="89.5" y1="62" x2="89.5" y2="55"/>
+          <line x1="134.5" y1="62" x2="134.5" y2="59"/>
+          <line x1="179.5" y1="62" x2="179.5" y2="55"/>
+          <line x1="224.5" y1="62" x2="224.5" y2="59"/>
+          <line x1="269.5" y1="62" x2="269.5" y2="55"/>
+          <line x1="314.5" y1="62" x2="314.5" y2="59"/>
+        </g>
+      </svg>
+      <div class="bezel facts-bezel" aria-hidden="true"><div class="fill">
+        <dl class="facts">
+          <div><dt>TEMPO</dt><dd>Allegro</dd></div>
+          <div><dt>BEAT</dt><dd>469 ms</dd></div>
+          <div><dt>CONFIDENCE</dt><dd>92 %</dd></div>
+        </dl>
+      </div></div>
+    </div></div>
+    <figcaption>An example reading. It works between 60 and 200 BPM.</figcaption>
+  </figure>
+</main>
+
+<footer>
+  <span>BPM Meter for iPhone, iPad and Android</span>
+  <a href="https://docs.google.com/document/d/1mfqn1H-4TZfiy_-Z9koJVtPq9QXs7bs2ziqqYE47f2U/preview">Privacy policy</a>
+</footer>
+</body>
+</html>
